@@ -1,5 +1,40 @@
 // Shared script for the irregularities pages.
 
+// Old claim links. A claim can move to another page, or show there under another id (composite pages: a claim from
+// another topic has the id <topic>-<v>). When the address names a claim, group or study anchor that a page lacks,
+// claim-homes.js (written by build_site.py; loaded only then) says where the claim is now: {"homes": {page slug: home
+// topic slug}, "claims": {"<topic>-<v>": [page slug, claim id]}}. forwardTarget gives [page, anchor, that claim's
+// anchor] or null. A bare claim id names a claim of the page's home topic. A study anchor is s-<source>-<v>-<group> for
+// a claim of the page's home topic, or s-<source>--<topic>-<v>-<group> for another topic's (a source id can itself end
+// in a topic's slug, and a slugged source never holds --); its -<n> repeat suffix is dropped since the new page may
+// number repeats differently.
+var SITE_ROOT = (function () { var s = document.currentScript; return s && s.src ? s.src.replace(/[^\/]*$/, '') : null; })();
+function forwardTarget(id, slug, map) {
+  var home = map && map.homes[slug], m, kind, rest, tail = '';
+  if (!home) return null;
+  if ((m = /^(claim|orig)-(.+)$/.exec(id))) { kind = m[1] + '-'; rest = m[2]; }
+  else if ((m = /^g-(.+)-(sup|lim|cha)$/.exec(id))) { kind = 'g-'; rest = m[1]; tail = '-' + m[2]; }
+  else if ((m = /^s-(.+)-(supports|limits-scope|challenges)(?:-\d+)?$/.exec(id))) { kind = 's-'; rest = m[1]; tail = '-' + m[2]; }
+  else return null;
+  var key = null, pre, i;
+  if (kind === 's-') {  // split at the separator: -- before another topic's claim id, else - before the home topic's V
+    var j = rest.lastIndexOf('--');
+    i = j >= 0 ? j : rest.lastIndexOf('-');
+    if (i <= 0) return null;  // a study anchor always names its source first
+    pre = rest.slice(0, i);
+    key = j >= 0 ? rest.slice(j + 2) : home + '-' + rest.slice(i + 1);
+  } else {
+    for (var k in map.claims) {  // the longest claim id the anchor ends with: a qualified id beats a bare V
+      if ((rest === k || rest.slice(-k.length - 1) === '-' + k) && (!key || k.length > key.length)) key = k;
+    }
+    if (key) pre = rest.slice(0, rest.length - key.length);
+    else { i = rest.lastIndexOf('-'); key = home + '-' + rest.slice(i + 1); pre = rest.slice(0, i + 1); }
+  }
+  var to = map.claims[key];
+  if (!to || (kind !== 's-' && pre)) return null;  // only a study anchor names a source before the claim
+  return [to[0], kind + (kind === 's-' ? pre + (to[1].indexOf('-') < 0 ? '-' : '--') : pre) + to[1] + tail, 'claim-' + to[1]];
+}
+
 // Entry pages: "All N sources" buttons, the Expand all / Collapse all button, and opening the part named in the
 // address (for example #claim-a).
 (function () {
@@ -19,10 +54,31 @@
   // browser puts the reader back where they were. A link to the part already named in the address (clicked again
   // after closing it) works like a new one.
   var flashing = null, flashTimer = null;
+  // An anchor this page lacks: ask claim-homes.js where that claim is now. On this page under another id, or a study
+  // anchor that is not here, the claim's own anchor is opened; another page is opened at the same anchor, which never
+  // forwards back since both pages read the same map.
+  function forward(id) {
+    var here = location.href.split('#')[0].split('?')[0];
+    if (!SITE_ROOT || here.indexOf(SITE_ROOT) !== 0 || !/^(claim|orig|g|s)-/.test(id)) return;
+    var slug = here.slice(SITE_ROOT.length).split('/')[0];
+    function go() {
+      var t = forwardTarget(id, slug, window.IRREGULARITIES_CLAIM_HOMES);
+      if (!t) return;
+      if (t[0] !== slug) location.replace(SITE_ROOT + t[0] + (location.protocol === 'file:' ? '/index.html' : '/') + '#' + t[1]);
+      else if (t[1] !== id && document.getElementById(t[1])) location.replace('#' + t[1]);
+      else if (t[2] !== id && document.getElementById(t[2])) location.replace('#' + t[2]);
+    }
+    if (window.IRREGULARITIES_CLAIM_HOMES) return go();
+    var s = document.createElement('script');
+    s.src = SITE_ROOT + 'claim-homes.js';
+    s.onload = go;
+    document.head.appendChild(s);
+  }
   function openFromHash(force) {
     var id = location.hash.slice(1);
     try { id = decodeURIComponent(id); } catch (e) { }
     var el = id && document.getElementById(id);
+    if (id && !el) return forward(id);
     if (!el || !el.closest('main')) return;
     var seen = !force && history.state && history.state.shown;
     try { history.replaceState({ shown: 1 }, ''); } catch (e) { }
@@ -196,7 +252,7 @@ function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&
         var more = p.in.length - lines.length;
         var title = p.url ? '<a class="hit-title" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">' + mark(p.title, words) + ' ↗</a>' : '<span class="hit-title">' + mark(p.title, words) + '</span>';
         return '<li>' + title + '<span class="hit-sub">' + mark(p.cite, words) + (p.original ? ' · original paper' : '') + '</span><ul class="in">' + lines.map(function (x) {
-          return '<li><a class="where" href="' + root + x.slug + '/#' + esc(x.id || 'claim-' + x.v.toLowerCase()) + '">' + esc(titles[x.slug] || x.slug) + ' · ' + esc(x.v) + ' · ' + esc(x.label) + '</a>' + mark(x.brief, words) + '</li>';
+          return '<li><a class="where" href="' + root + x.slug + '/#' + esc(x.id) + '">' + esc(titles[x.slug] || x.slug) + ' · ' + esc(x.v) + ' · ' + esc(x.label) + '</a>' + mark(x.brief, words) + '</li>';
         }).join('') + (more > 0 ? '<li class="where">and ' + more + ' more finding' + (more === 1 ? '' : 's') + '</li>' : '') + '</ul></li>';
       }).join('') + '</ul>' + (shown.length < papers.length ? '<button type="button" class="hits-more" id="all-papers">Show all ' + papers.length + ' papers</button>' : '') + '</section>';
     }
