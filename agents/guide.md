@@ -9,7 +9,7 @@ Research records for the irregularities project. These files help people and age
 
 ## How to find evidence
 
-Start with data/index.json. It lists every catalog topic and whether research records have been published. Follow a topic's data_url: its bottom_line is the page's short overview of where the evidence stands, and each claim reference gives the claim's suggested_status and summary. Then follow a claim data_url or the study_indexes. The study indexes describe the models, operations and measures as stated, and link to individual study files. Fetch the studies relevant to the question rather than loading the entire collection.
+Start with data/index.json. It lists every catalog topic and whether research records have been published. Follow a topic's data_url: its opening, when not null, is the definition and short story the page opens with, exactly as shown there. Its bottom_line is the page's In brief paragraph, a short overview of where the evidence stands written for the page's current version; the page shows it only when it has no opening, and it is empty when none was written for that version. Each claim reference gives the claim's suggested_status and summary. Then follow a claim data_url or the study_indexes. The study indexes describe the models, operations and measures as stated, and link to individual study files. Fetch the studies relevant to the question rather than loading the entire collection.
 
 Each reference includes a SHA-256 hash and byte size. All data_url and page_url links are absolute. Re-fetch the root index for a new research session; its dataset_version identifies that export snapshot. A synthesis tag is the underlying review run, not a guarantee that the text has not changed since that date.
 
@@ -17,7 +17,7 @@ Check the exact claim definition, tested subject, training stage, operation, con
 
 ## What the records mean
 
-A phenomenon contains several specific claim versions. The page's heading and summary are reader-facing wording; the claim definition records the formulation used in reviewing studies. Their scope can differ. Findings are linked to claim versions, particular conditions and study-local measurement row IDs. Cite a row using its phenomenon, study and row ID together.
+A phenomenon contains several specific claim versions. The page's heading and summary are reader-facing wording; the claim definition records the formulation used in reviewing studies. Their scope can differ. Findings are linked to claim versions, particular conditions and study-local measurement row IDs. Cite a row by its uid, which joins its phenomenon, study and row ID. A page can show claims from several topics: there two claims can share a version and one paper can have a study file per topic, so match findings to claims by source_claim.
 
 Supports: the results behave as the claim says, in the setting tested. Limits: observed partial effects or boundaries, including dependence on models, settings, methods, judges, layers or costs. Challenges: the effect is absent or reversed where the claim predicts it. Parts a study did not test are not Limits. A source can contribute to more than one group under different conditions.
 
